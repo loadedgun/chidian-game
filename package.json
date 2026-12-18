@@ -1,0 +1,15 @@
+{
+  "name": "chidian-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "吃点 · 中式美食转盘（H5 + 抖音小游戏，共用 minigame/src）",
+  "scripts": {
+    "build": "node tools/build-preview.cjs minigame/src preview/bundle.js",
+    "rtp": "node tools/rtp-sim.cjs --spins 1000000 --seed 20261207 --bet 100",
+    "rtp:check": "node tools/rtp-regression.cjs",
+    "test": "node tools/rtp-regression.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

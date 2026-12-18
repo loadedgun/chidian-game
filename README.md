@@ -27,7 +27,12 @@
 │   ├── bundle.js             #   由 minigame/src 打包而来，勿手改
 │   └── assets/icons-256/
 ├── tools/
-│   └── build-preview.cjs     # 打包器：src → preview/bundle.js
+│   ├── build-preview.cjs     # 打包器：src → preview/bundle.js
+│   ├── rtp-sim.cjs           # RTP 模拟器（种子可复现，复用 logic.js 判定）
+│   ├── rtp-baseline.json     # RTP 回归基线（固定种子结果）
+│   └── rtp-regression.cjs    # 确定性回归：数值漂移即失败
+├── RTP.md                    # RTP 口径、模拟方法与实测基线
+├── package.json              # 零依赖，仅定义 npm scripts
 ├── 交付说明.md                # v1.0.0 交付说明（含玩法数值、验收用例、版本记录）
 └── .gitignore
 ```
@@ -65,6 +70,18 @@ md5sum preview/bundle.js          # macOS: md5 -q preview/bundle.js
 git diff --stat -- preview/bundle.js   # 无改动即说明产物与提交版本一致
 ```
 
+## 度量与回归（RTP）
+
+口径定义、统计方法与实测基线的完整说明见 [`RTP.md`](./RTP.md)。工具零依赖，直接复用 `minigame/src/logic.js` 的判定与结算：
+
+```bash
+npm run rtp                                  # 100 万局 / seed 20261207 / bet 100
+npm run rtp -- --spins 200000 --seed 7 --bet 100
+npm test                                     # 确定性回归：数值漂移即退出码 1
+```
+
+当前基线（v1.0.0 代码）：整体 RTP **88.63%**（含免费加餐）、基础局 83.28%、免费轮贡献约 5.35pp。目标值尚未定稿，回归目前只锁"不漂移"，不锁"目标区间"。
+
 ## 本地运行（H5）
 
 ```bash
@@ -92,6 +109,6 @@ python3 -m http.server 8080 --directory preview
 
 ## 版本与发布
 
-- 发版前先确认 H5 产物已重新打包并提交（见「构建」校验表）。
-- 版本号目前记录在 `交付说明.md` 的「版本记录」与 Git tag 上。
+- 发版前先确认 H5 产物已重新打包并提交（见「构建」校验表），且 `npm test` 通过。
+- 版本号记录在 `交付说明.md` 的「版本记录」、`package.json` 的 `version` 与 Git tag 上，三处需同步。
 - 历史交付包以 GitHub Release 资产形式归档：`v1.0.0` → `chidian-game-1.0.0.zip`（含美术母版与早期原型）。
