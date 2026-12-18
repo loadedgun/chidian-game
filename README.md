@@ -32,7 +32,7 @@
 └── .gitignore
 ```
 
-美术母版（512px / AI 原图）与早期 H5 原型 `index.html` 不参与发布，保留在 Release 资产 `吃点小游戏-交付包-1.0.0.zip` 中。
+美术母版（512px / AI 原图）与早期 H5 原型 `index.html` 不参与发布，保留在 [Release v1.0.0](https://github.com/loadedgun/chidian-game/releases/tag/v1.0.0) 的资产 `chidian-game-1.0.0.zip` 中。
 
 ## 两端共用同一份源码
 
@@ -94,4 +94,4 @@ python3 -m http.server 8080 --directory preview
 
 - 发版前先确认 H5 产物已重新打包并提交（见「构建」校验表）。
 - 版本号目前记录在 `交付说明.md` 的「版本记录」与 Git tag 上。
-- 历史交付包以 GitHub Release 资产形式归档，例如 `v1.0.0`。
+- 历史交付包以 GitHub Release 资产形式归档：`v1.0.0` → `chidian-game-1.0.0.zip`（含美术母版与早期原型）。
