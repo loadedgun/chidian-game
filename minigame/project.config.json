@@ -1,0 +1,16 @@
+{
+  "appid": "tt0000000000000000",
+  "miniprogramRoot": "./",
+  "compileType": "game",
+  "libVersion": "3.17.0",
+  "projectname": "吃点",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "postcss": true,
+    "minified": false,
+    "newFeature": true
+  },
+  "simulatorType": "tt",
+  "simulatorPluginLibVersion": {}
+}

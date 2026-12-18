@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>吃点 · 中式美食转盘（联调用）</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#2d1205;overflow:hidden;}
+  #game{display:block;width:100vw;height:100vh;touch-action:none;}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script src="./bundle.js"></script>
+<script>
+  window.addEventListener('load', function(){
+    if (window.JixiangRestaurant) window.__inst = window.JixiangRestaurant.boot();
+  });
+</script>
+</body>
+</html>
