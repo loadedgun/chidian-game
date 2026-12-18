@@ -1,10 +1,10 @@
 {
-  "_comment": "RTP 回归基线：由 tools/rtp-sim.cjs 在 v1.0.0 代码上固定种子跑出。代码（符号权重/赔付表/成菜线/免费加餐规则）一旦变动，此文件必须同步更新并说明原因。",
+  "_comment": "RTP 回归基线（v1.0.1 赔率校准后重新生成）。cases 为固定种子的确定性快照，只用于检测数值漂移，不代表 RTP 估计；RTP 目标门限见 gate。",
   "_metric": "整体 RTP = 全部赢奖 ÷ 全部下注（免费轮不下注但赢奖计入）",
   "_tolerance": 1e-9,
   "cases": [
     {
-      "name": "默认口径 bet=100（餐标 ×1）",
+      "name": "默认口径 bet=100（餐标 ×1）快速快照",
       "spins": 200000,
       "seed": 20261207,
       "bet": 100,
@@ -12,12 +12,12 @@
         "paidSpins": 200000,
         "freeSpinsPlayed": 13342,
         "totalBet": 20000000,
-        "totalWin": 17650569,
-        "baseWin": 16578060,
-        "freeWin": 1072509,
-        "overallRTP": 0.88252845,
-        "baseRTP": 0.828903,
-        "freeRTP": 0.05362545,
+        "totalWin": 17523627,
+        "baseWin": 16458636,
+        "freeWin": 1064991,
+        "overallRTP": 0.87618135,
+        "baseRTP": 0.8229318,
+        "freeRTP": 0.05324955,
         "freeSpinRatio": 0.06253808439032164
       }
     },
@@ -30,14 +30,23 @@
         "paidSpins": 100000,
         "freeSpinsPlayed": 6240,
         "totalBet": 50000000,
-        "totalWin": 44128830,
-        "baseWin": 41587195,
-        "freeWin": 2541635,
-        "overallRTP": 0.8825766,
-        "baseRTP": 0.8317439,
-        "freeRTP": 0.0508327,
+        "totalWin": 43814400,
+        "baseWin": 41290285,
+        "freeWin": 2524115,
+        "overallRTP": 0.876288,
+        "baseRTP": 0.8258057,
+        "freeRTP": 0.0504823,
         "freeSpinRatio": 0.058734939759036146
       }
     }
-  ]
+  ],
+  "gate": {
+    "_comment": "目标：整体 RTP 88.0%，允许区间 87.9%~88.1%。36M 局使 95% CI 半宽 ≤0.10pp（实测约 0.095pp）。",
+    "spins": 36000000,
+    "seed": 20261207,
+    "bet": 100,
+    "min": 0.879,
+    "max": 0.881,
+    "maxHalfWidth": 0.001
+  }
 }

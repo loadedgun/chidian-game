@@ -56,3 +56,5 @@ if (failures > 0) {
   process.exit(1);
 }
 console.log('\n回归通过：' + baseline.cases.length + ' 个用例与基线完全一致（容差 ' + TOL + '）。');
+console.log('说明：以上为固定种子的确定性快照，仅用于检测数值漂移，不代表 RTP 估计；');
+console.log('     RTP 目标门限请跑 npm run rtp:gate（大样本 + 88.0%±0.1pp 区间）。');

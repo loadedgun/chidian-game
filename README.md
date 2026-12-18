@@ -5,7 +5,7 @@
 - **H5 端（线上）**：<https://chidiangame.traesite.cn/>
 - **抖音小游戏端**：`minigame/` 目录整体导入抖音开发者工具后编译上传
 
-> 当前版本 **v1.0.0**（2026-12-07 交付）。数值、玩法与验收用例见 [`交付说明.md`](./交付说明.md)。
+> 当前版本 **v1.0.1**（2026-12-18，RTP 校准至 88.0%）。v1.0.0 交付说明与验收用例见 [`交付说明.md`](./交付说明.md)，RTP 口径见 [`RTP.md`](./RTP.md)。
 
 ## 目录结构
 
@@ -29,9 +29,10 @@
 ├── tools/
 │   ├── build-preview.cjs     # 打包器：src → preview/bundle.js
 │   ├── rtp-sim.cjs           # RTP 模拟器（种子可复现，复用 logic.js 判定）
-│   ├── rtp-baseline.json     # RTP 回归基线（固定种子结果）
-│   └── rtp-regression.cjs    # 确定性回归：数值漂移即失败
-├── RTP.md                    # RTP 口径、模拟方法与实测基线
+│   ├── rtp-baseline.json     # RTP 回归基线 + 目标门限配置
+│   ├── rtp-regression.cjs    # 确定性点值回归：数值漂移即失败
+│   └── rtp-gate.cjs          # 目标门限：整体 RTP 必须在 87.9%~88.1%
+├── RTP.md                    # RTP 口径、调整记录、模拟方法与实测基线
 ├── package.json              # 零依赖，仅定义 npm scripts
 ├── 交付说明.md                # v1.0.0 交付说明（含玩法数值、验收用例、版本记录）
 └── .gitignore
@@ -56,12 +57,14 @@ minigame/src/*.js ──┬── 抖音小游戏：直接 require 源码运行�
 node tools/build-preview.cjs minigame/src preview/bundle.js
 ```
 
-输出必须与线上一致（两者逐字节相同）：
+输出（v1.0.1 赔率校准后）：
 
 | 项目 | 期望值 |
 | --- | --- |
 | 文件大小 | `68688` 字节 |
-| MD5 | `6c3558eb5ea4744119d7cb5b1a175be9` |
+| MD5 | `303af6927879fdca45ffb79119bd2444` |
+
+> 线上站点 <https://chidiangame.traesite.cn/> 目前仍是 v1.0.0（MD5 `6c3558eb5ea4744119d7cb5b1a175be9`），v1.0.1 待发布；发布后应变为上表的值。
 
 校验：
 
@@ -77,10 +80,12 @@ git diff --stat -- preview/bundle.js   # 无改动即说明产物与提交版本
 ```bash
 npm run rtp                                  # 100 万局 / seed 20261207 / bet 100
 npm run rtp -- --spins 200000 --seed 7 --bet 100
-npm test                                     # 确定性回归：数值漂移即退出码 1
+npm test                                     # 确定性点值回归（~2s，数值漂移即失败）
+npm run rtp:gate                             # 目标门限：88.0%±0.1pp（3600 万局，~21s）
+npm run check                                # 上两条串行
 ```
 
-当前基线（v1.0.0 代码）：整体 RTP **88.63%**（含免费加餐）、基础局 83.28%、免费轮贡献约 5.35pp。目标值尚未定稿，回归目前只锁"不漂移"，不锁"目标区间"。
+当前基线（v1.0.1）：整体 RTP **88.002%**，95% CI [87.907%, 88.096%]；基础局 82.687%，免费轮贡献 5.315pp。目标 88.0%，门限 87.9%~88.1% 已固化在 `tools/rtp-baseline.json` 的 `gate` 段。
 
 ## 本地运行（H5）
 

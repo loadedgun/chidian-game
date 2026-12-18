@@ -12,7 +12,7 @@ const SYMBOLS = {
   sour_soup_dumplings: { ch: '🥟', pay: [210, 530, 1200], weight: 7, name: '酸汤水饺' },
   bao:        { ch: '🥟', pay: [133, 315, 685],     weight: 9,   name: '包子' },
   rice:       { ch: '🍚', pay: [97, 233, 500],      weight: 11,  name: '米饭' },
-  egg:        { ch: '🥚', pay: [64, 145, 305],      weight: 13,  name: '鸡蛋' },
+  egg:        { ch: '🥚', pay: [58, 145, 305],      weight: 13,  name: '鸡蛋' },
   wild:       { ch: '元宝', pay: [0, 0, 0],         weight: 4,   name: '元宝', wild: true },
   scatter:    { ch: '福', pay: [0, 0, 0],           weight: 1.4, name: '福灯笼', scatter: true }
 };
