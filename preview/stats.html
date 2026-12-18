@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>吃点 · 本地看数（不上传）</title>
+<style>
+  :root { --bg:#2d1205; --panel:#3d1a08; --line:rgba(255,215,0,.25); --gold:#ffd700; --cream:#fff3e0; --dim:rgba(255,220,180,.65); }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:20px 16px 48px; background:var(--bg); color:var(--cream);
+         font:14px/1.6 "PingFang SC","Microsoft YaHei",sans-serif; }
+  h1 { margin:0 0 4px; font-size:20px; color:var(--gold); }
+  .sub { color:var(--dim); font-size:12px; margin-bottom:16px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+  button, label.file {
+    background:linear-gradient(180deg,#c0392b,#7b241c); color:var(--gold); border:1px solid var(--gold);
+    border-radius:10px; padding:8px 14px; font-size:13px; cursor:pointer;
+  }
+  button.ghost { background:rgba(139,69,19,.5); color:var(--cream); border-color:var(--line); }
+  label.file input { display:none; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .card .k { font-size:12px; color:var(--dim); }
+  .card .v { font-size:20px; font-weight:700; color:var(--gold); margin-top:2px; }
+  .card .x { font-size:11px; color:var(--dim); margin-top:2px; }
+  section { margin-bottom:22px; overflow-x:auto; }
+  h2 { font-size:14px; color:var(--gold); margin:0 0 8px; font-weight:600; }
+  table { width:100%; min-width:430px; border-collapse:collapse; font-size:13px; }
+  table.narrow { min-width:0; }
+  th, td { text-align:right; padding:6px 8px; border-bottom:1px solid rgba(255,215,0,.12); white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; font-size:12px; }
+  th:first-child, td:first-child { text-align:left; }
+  .empty { color:var(--dim); padding:24px; text-align:center; border:1px dashed var(--line); border-radius:12px; }
+  .hint { color:var(--dim); font-size:12px; margin-top:8px; }
+  code { color:#ffcf5c; }
+</style>
+</head>
+<body>
+<h1>吃点 · 本地看数</h1>
+<div class="sub">只读本机存储（键 <code>cd_ev_v1</code>），不联网、不上传、不采集个人信息。数据来自本浏览器的试玩记录。</div>
+
+<div class="bar">
+  <button id="refresh">刷新</button>
+  <button id="export" class="ghost">导出 JSON</button>
+  <button id="clear" class="ghost">清空本地数据</button>
+  <label class="file ghost">导入导出的 JSON<input type="file" id="import" accept="application/json,.json"></label>
+</div>
+
+<div id="content"></div>
+<div class="hint">抖音端没有浏览器页面，取数方式见 <code>ANALYTICS.md</code>（开发者工具 Storage 面板或在 Console 导出后粘到本页导入）。</div>
+
+<script src="./stats-core.js"></script>
+<script>
+(function () {
+  var KEY = 'cd_ev_v1';
+  var imported = null;
+
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      return Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function events() {
+    if (imported) return imported;
+    return loadLocal();
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function card(k, v, x) {
+    var c = el('div', 'card');
+    c.appendChild(el('div', 'k', k));
+    c.appendChild(el('div', 'v', v));
+    if (x) c.appendChild(el('div', 'x', x));
+    return c;
+  }
+
+  function render() {
+    var list = events();
+    var r = StatsCore.analyze(list);
+    var box = document.getElementById('content');
+    box.textContent = '';
+
+    if (!r.total) {
+      box.appendChild(el('div', 'empty', imported ? '导入的文件里没有事件。' : '本机还没有记录。先打开 ./index.html 玩两局，再回来刷新。'));
+      return;
+    }
+
+    var cards = el('div', 'cards');
+    cards.appendChild(card('事件总数', StatsCore.num(r.total), '会话 ' + r.sessionCount + ' 个'));
+    cards.appendChild(card('转盘次数', StatsCore.num(r.spins.total), '付费 ' + r.spins.paid + ' / 免费 ' + r.spins.free));
+    cards.appendChild(card('本机 RTP', StatsCore.pct(r.spins.overallRTP), '基础局 ' + StatsCore.pct(r.spins.baseRTP)));
+    cards.appendChild(card('总下注 / 赢奖', StatsCore.num(r.spins.totalBet), '赢奖 ' + StatsCore.num(r.spins.totalWin)));
+    cards.appendChild(card('免费加餐触发', String(r.free.triggers), '共赠送 ' + r.free.awards + ' 轮'));
+    cards.appendChild(card('时间跨度', StatsCore.dur(r.spanSec), r.from ? new Date(r.from).toLocaleString() : ''));
+    box.appendChild(cards);
+
+    // 关卡漏斗
+    var s1 = el('section');
+    s1.appendChild(el('h2', null, '关卡漏斗与时长'));
+    var t1 = el('table');
+    var head = el('tr');
+    ['关卡', '进入', '通过', '失败', '通过率', '平均时长', '中位时长', '样本'].forEach(function (h) {
+      head.appendChild(el('th', null, h));
+    });
+    t1.appendChild(head);
+    r.levels.forEach(function (L) {
+      var tr = el('tr');
+      var dash = '—';
+      [L.lv, L.start, L.complete, L.fail, StatsCore.pct(L.passRate),
+        L.samples ? StatsCore.dur(L.avgDur) : dash,
+        L.samples ? StatsCore.dur(L.medianDur) : dash,
+        L.samples].forEach(function (v) {
+        tr.appendChild(el('td', null, String(v)));
+      });
+      t1.appendChild(tr);
+    });
+    s1.appendChild(t1);
+    if (r.finalCompletes) s1.appendChild(el('div', 'hint', '第 10 关达标（满汉全席通关）次数：' + r.finalCompletes));
+    box.appendChild(s1);
+
+    // 事件分布
+    var s2 = el('section');
+    s2.appendChild(el('h2', null, '事件分布'));
+    var t2 = el('table', 'narrow');
+    var h2 = el('tr');
+    ['事件', '次数'].forEach(function (h) { h2.appendChild(el('th', null, h)); });
+    t2.appendChild(h2);
+    Object.keys(r.byEvent).sort().forEach(function (k) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, k));
+      tr.appendChild(el('td', null, String(r.byEvent[k])));
+      t2.appendChild(tr);
+    });
+    s2.appendChild(t2);
+    box.appendChild(s2);
+
+    // 余额
+    if (r.balance.first !== null) {
+      var s3 = el('section');
+      s3.appendChild(el('h2', null, '余额变化'));
+      var t3 = el('table');
+      var h3 = el('tr');
+      ['起始', '结束', '最低', '最高'].forEach(function (h) { h3.appendChild(el('th', null, h)); });
+      t3.appendChild(h3);
+      var tr3 = el('tr');
+      [r.balance.first, r.balance.last, r.balance.min, r.balance.max].forEach(function (v) {
+        tr3.appendChild(el('td', null, StatsCore.num(v)));
+      });
+      t3.appendChild(tr3);
+      s3.appendChild(t3);
+      box.appendChild(s3);
+    }
+
+    // 最近事件
+    var s4 = el('section');
+    s4.appendChild(el('h2', null, '最近 20 条事件'));
+    var t4 = el('table');
+    var h4 = el('tr');
+    ['时间', '事件', '字段'].forEach(function (h) { h4.appendChild(el('th', null, h)); });
+    t4.appendChild(h4);
+    list.slice(-20).reverse().forEach(function (e) {
+      var tr = el('tr');
+      var t = e.t ? new Date(e.t).toLocaleTimeString() : '-';
+      var rest = [];
+      Object.keys(e).forEach(function (k) {
+        if (k === 't' || k === 'e' || k === 'sid' || k === 'q') return;
+        rest.push(k + '=' + e[k]);
+      });
+      tr.appendChild(el('td', null, t));
+      tr.appendChild(el('td', null, e.e));
+      tr.appendChild(el('td', null, rest.join(' ')));
+      t4.appendChild(tr);
+    });
+    s4.appendChild(t4);
+    box.appendChild(s4);
+  }
+
+  document.getElementById('refresh').onclick = function () { imported = null; render(); };
+
+  document.getElementById('export').onclick = function () {
+    var payload = JSON.stringify({ v: 1, exportedAt: Date.now(), events: events() }, null, 2);
+    var blob = new Blob([payload], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'chidian-events-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+
+  document.getElementById('clear').onclick = function () {
+    if (!confirm('确定清空本机记录？此操作不可恢复。')) return;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    imported = null;
+    render();
+  };
+
+  document.getElementById('import').onchange = function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        imported = Object.prototype.toString.call(data) === '[object Array]' ? data : (data.events || []);
+        render();
+      } catch (e) { alert('文件解析失败：' + e.message); }
+    };
+    reader.readAsText(f);
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

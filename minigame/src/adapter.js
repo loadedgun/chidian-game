@@ -36,6 +36,13 @@
   // localStorage → tt 本地存储（无 tt 时退化为内存，便于浏览器联调）
   var memStore = {};
   function hasTT() { return typeof g.tt !== 'undefined' && g.tt; }
+
+  // 保留浏览器原生 localStorage 引用：埋点等需要真正持久化的场景使用它，
+  // 不改变本适配层原有的“H5 退化为内存”行为（游戏存档语义保持不变）。
+  try {
+    g.__localStorageNative = (typeof g.localStorage !== 'undefined' && g.localStorage) ? g.localStorage : null;
+  } catch (e) { g.__localStorageNative = null; }
+
   g.localStorage = {
     getItem: function (k) {
       if (hasTT() && typeof g.tt.getStorageSync === 'function') {

@@ -11,7 +11,7 @@
  *   node build-preview.cjs ./minigame/src ./preview/bundle.js
  *
  * 打包规则（与线上产物严格一致，勿随意改动，否则 MD5 会变）：
- *   1. 模块顺序固定：adapter.js → logic.js → main.js → render.js
+ *   1. 模块顺序固定：adapter.js → analytics.js → logic.js → main.js → render.js
  *   2. 包体为 `(function(){var modules={}; ... })();`，每个模块是
  *      modules["name.js"]=[function(require,module,exports){<原文>},{}];
  *   3. 源码里的 require('./x.js') 改写为 require('x.js')
@@ -21,7 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ORDER = ['adapter.js', 'logic.js', 'main.js', 'render.js'];
+const ORDER = ['adapter.js', 'analytics.js', 'logic.js', 'main.js', 'render.js'];
 const srcDir = path.resolve(process.argv[2] || 'minigame/src');
 const outFile = path.resolve(process.argv[3] || 'preview/bundle.js');
 

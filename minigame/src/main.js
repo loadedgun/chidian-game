@@ -6,6 +6,7 @@
 
 var Logic = require('./logic.js');
 var createRenderer = require('./render.js');
+var Analytics = require('./analytics.js');
 
 function createSfx() {
   var actx = null;
@@ -111,7 +112,102 @@ function createSfx() {
   };
 }
 
-function boot(externalCanvas) {
+/* ============================================================
+ * 本地行为统计接线
+ * 只监听既有方法并在完成后记录事件，不改变任何玩法/数值；
+ * 关闭方式：boot(canvas, { analytics: false })
+ * ============================================================ */
+function attachAnalytics(game, A) {
+  if (!A || game.__analyticsAttached) return;
+  game.__analyticsAttached = true;
+
+  var lvStartTs = Date.now();
+  var runStartTs = 0;
+
+  function levelOf() { return game.stage + 1; }
+  function markLevelStart() {
+    lvStartTs = Date.now();
+    A.levelStart(levelOf(), Logic.STAGE_GOALS[game.stage]);
+  }
+
+  var origStart = game.startGame;
+  game.startGame = function () {
+    var r = origStart.apply(game, arguments);
+    runStartTs = Date.now();
+    markLevelStart();
+    return r;
+  };
+
+  var origCheck = game.checkStage;
+  game.checkStage = function () {
+    var before = game.stage;
+    var r = origCheck.apply(game, arguments);
+    var after = game.stage;
+    if (after > before) {
+      var dur = (Date.now() - lvStartTs) / 1000;
+      for (var lv = before + 1; lv <= after; lv++) A.levelComplete(lv, dur, game.score, 0);
+      markLevelStart();
+    }
+    return r;
+  };
+
+  var origEnd = game.endGame;
+  game.endGame = function (win) {
+    var lv = levelOf();
+    var dur = (Date.now() - lvStartTs) / 1000;
+    var reason = game.timeLeft <= 0 ? 'timeout' : 'coins';
+    var r = origEnd.apply(game, arguments);
+    if (win) A.levelComplete(Math.min(game.stage + 1, 10), dur, game.score, 1);
+    else A.levelFail(lv, dur, game.score, reason);
+    return r;
+  };
+
+  var origSpin = game.spin;
+  game.spin = function () {
+    // 与原方法相同的守门条件，避免把无效点击记成一次转盘
+    if (game.rolling || game.over || !game.started) return origSpin.apply(game, arguments);
+    var freeBefore = game.freeSpins;
+    var score0 = game.score;
+    var bet = freeBefore > 0 ? 0 : Logic.BASE_BET * game.betMul;
+    var r = origSpin.apply(game, arguments);
+    if (!game.rolling) return r; // 金币不足触发救济金或直接结束，不算转盘
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      if (game.rolling && tries < 400) return;
+      clearInterval(timer);
+      A.spin(levelOf(), bet, game.score - score0, game.coins, freeBefore > 0);
+      if (game.freeSpins > freeBefore) A.freeTrigger(levelOf(), game.freeSpins - freeBefore);
+      else if (freeBefore > 0 && game.freeSpins === 0) A.freeEnd(levelOf(), freeBefore);
+    }, 80);
+    return r;
+  };
+
+  var ended = false;
+  function onHide() {
+    if (ended) return;
+    ended = true;
+    var running = game.started && !game.over;
+    if (running) A.gameQuit(levelOf(), game.score, (Date.now() - runStartTs) / 1000);
+    A.sessionEnd({ run: running ? 1 : 0, lv: levelOf() });
+  }
+
+  if (typeof tt !== 'undefined' && tt && typeof tt.onHide === 'function') {
+    tt.onHide(onHide);
+  } else if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pagehide', onHide);
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') onHide();
+      });
+    }
+  }
+
+  return A;
+}
+
+function boot(externalCanvas, options) {
+  options = options || {};
   var isMG = typeof tt !== 'undefined' && tt;
   var canvas = externalCanvas;
   var sys = null;
@@ -163,6 +259,16 @@ function boot(externalCanvas) {
   game.reset();
   renderer.showStart();
   renderer.start();
+
+  // 本地行为统计：只写本机存储，不发网络请求
+  var analytics = null;
+  if (options.analytics !== false) {
+    try {
+      analytics = Analytics.create();
+      analytics.sessionStart();
+      attachAnalytics(game, analytics);
+    } catch (e) { analytics = null; }
+  }
 
   // 加载 3D 美食图标（加载失败时自动回退到程序化绘制）
   var ICON_KEYS = ['rice_spicy', 'beef_noodle', 'roast_duck', 'sour_soup_dumplings',
@@ -226,7 +332,7 @@ function boot(externalCanvas) {
     });
   }
 
-  return { game: game, renderer: renderer, sfx: sfx, canvas: canvas };
+  return { game: game, renderer: renderer, sfx: sfx, canvas: canvas, analytics: analytics };
 }
 
 module.exports = { boot: boot };

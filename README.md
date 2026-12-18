@@ -5,7 +5,7 @@
 - **H5 端（线上）**：<https://chidiangame.traesite.cn/>
 - **抖音小游戏端**：`minigame/` 目录整体导入抖音开发者工具后编译上传
 
-> 当前版本 **v1.0.1**（2026-12-18，RTP 校准至 88.0%）。v1.0.0 交付说明与验收用例见 [`交付说明.md`](./交付说明.md)，RTP 口径见 [`RTP.md`](./RTP.md)。
+> 当前版本 **v1.1.0**（2026-12-18，RTP 校准 + 本地行为统计）。v1.0.0 交付说明与验收用例见 [`交付说明.md`](./交付说明.md)，RTP 口径见 [`RTP.md`](./RTP.md)，埋点说明见 [`ANALYTICS.md`](./ANALYTICS.md)。
 
 ## 目录结构
 
@@ -18,21 +18,26 @@
 │   ├── DEBUG.md              #   抖音开发者工具调试指引
 │   ├── src/                  #   ★ 唯一可维护源码（两端共用）
 │   │   ├── adapter.js        #     平台适配：window / localStorage / RAF / performance
+│   │   ├── analytics.js      #     本地行为统计（零网络、环形缓冲、可清空）
 │   │   ├── logic.js          #     纯逻辑：符号、权重、赔付线、关卡、计时（无 DOM 依赖）
 │   │   ├── render.js         #     Canvas 渲染：360×640 设计空间、HUD、卷轴、弹层
-│   │   └── main.js           #     启动、输入分发、WebAudio 音效合成
+│   │   └── main.js           #     启动、输入分发、WebAudio 音效合成、埋点接线
 │   └── assets/icons-256/     #   9 张 256px 运行图标
 ├── preview/                  # ★ H5 端发布产物（线上就是这份）
 │   ├── index.html
 │   ├── bundle.js             #   由 minigame/src 打包而来，勿手改
+│   ├── stats.html            #   本地看数页（noindex，只读本机存储、不联网）
+│   ├── stats-core.js         #   看数页与命令行共用的聚合逻辑
 │   └── assets/icons-256/
 ├── tools/
 │   ├── build-preview.cjs     # 打包器：src → preview/bundle.js
 │   ├── rtp-sim.cjs           # RTP 模拟器（种子可复现，复用 logic.js 判定）
 │   ├── rtp-baseline.json     # RTP 回归基线 + 目标门限配置
 │   ├── rtp-regression.cjs    # 确定性点值回归：数值漂移即失败
-│   └── rtp-gate.cjs          # 目标门限：整体 RTP 必须在 87.9%~88.1%
+│   ├── rtp-gate.cjs          # 目标门限：整体 RTP 必须在 87.9%~88.1%
+│   └── stats-report.cjs      # 本地事件 JSON → 文本 / CSV 汇总
 ├── RTP.md                    # RTP 口径、调整记录、模拟方法与实测基线
+├── ANALYTICS.md              # 埋点事件定义、存储键、查看/清空方式、接线上渠道
 ├── package.json              # 零依赖，仅定义 npm scripts
 ├── 交付说明.md                # v1.0.0 交付说明（含玩法数值、验收用例、版本记录）
 └── .gitignore
@@ -57,14 +62,14 @@ minigame/src/*.js ──┬── 抖音小游戏：直接 require 源码运行�
 node tools/build-preview.cjs minigame/src preview/bundle.js
 ```
 
-输出（v1.0.1 赔率校准后）：
+输出（v1.1.0，含本地统计模块）：
 
 | 项目 | 期望值 |
 | --- | --- |
-| 文件大小 | `68688` 字节 |
-| MD5 | `303af6927879fdca45ffb79119bd2444` |
+| 文件大小 | `79064` 字节 |
+| MD5 | `a244fbe3181eb125a1c76da142871522` |
 
-> 线上站点 <https://chidiangame.traesite.cn/> 目前仍是 v1.0.0（MD5 `6c3558eb5ea4744119d7cb5b1a175be9`），v1.0.1 待发布；发布后应变为上表的值。
+> 线上站点 <https://chidiangame.traesite.cn/> 目前仍是 v1.0.0（MD5 `6c3558eb5ea4744119d7cb5b1a175be9`），v1.1.0 待发布；发布后应变为上表的值。
 
 校验：
 
@@ -86,6 +91,22 @@ npm run check                                # 上两条串行
 ```
 
 当前基线（v1.0.1）：整体 RTP **88.002%**，95% CI [87.907%, 88.096%]；基础局 82.687%，免费轮贡献 5.315pp。目标 88.0%，门限 87.9%~88.1% 已固化在 `tools/rtp-baseline.json` 的 `gate` 段。
+
+## 本地行为统计（不上报）
+
+事件定义、字段、存储键与清空方式见 [`ANALYTICS.md`](./ANALYTICS.md)。核心特点：**只写本机存储、零网络请求**，不采集个人信息、不做设备指纹；环形缓冲最多 1000 条或约 200KB，超出淘汰最旧记录。
+
+```bash
+# 玩几局后看数（同源读取本机 localStorage）
+python3 -m http.server 8080 --directory preview
+# 浏览器打开 http://127.0.0.1:8080/stats.html
+
+# 导出 JSON 后命令行汇总
+node tools/stats-report.cjs events.json
+node tools/stats-report.cjs events.json --csv --out stats.csv
+```
+
+抖音端没有浏览器页面，用开发者工具 Console 执行 `tt.getStorageSync('cd_ev_v1')` 取数，再导入看数页或走命令行（步骤见 `ANALYTICS.md`）。埋点可用 `boot(canvas, { analytics: false })` 关闭。
 
 ## 本地运行（H5）
 
